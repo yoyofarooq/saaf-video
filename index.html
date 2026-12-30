@@ -64,6 +64,8 @@ label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
 <canvas id="c"></canvas>
 <div class="row"><button class="ghost" id="play">▶ Play</button><input type="range" class="grow" id="seek" min="0" step="0.05" value="0" aria-label="Timeline"><span id="time"></span></div>
 <div class="row"><button class="ghost grow" id="mode">Switch to box</button></div>
+<div class="row"><button class="grow" id="auto">🔍 Auto detect</button><button class="ghost grow" id="manual">✋ Manual</button></div>
+<p id="found" role="status"></p>
 <div id="sliders"><label class="sl">Left / Right<input type="range" id="sx"></label><label class="sl">Up / Down<input type="range" id="sy"></label><label class="sl">Size<input type="range" id="sr"></label></div>
 <canvas id="zoom" width="180" height="180" aria-label="Zoomed view of the selection"></canvas>
 <label class="chk"><input type="checkbox" id="own">This video is mine, or I have permission to edit it</label>
@@ -111,6 +113,55 @@ function show(){
 function place(){
   const r=+$('sr').value;box={x:+$('sx').value-r,y:+$('sy').value-r,w:2*r,h:2*r};show();ready();
 }
+// Gemini jaisa 4-kone wala star: neeche-right hisse mein kuch frames ke average par dhoondta hai
+async function detect(){
+  const W=c.width,H=c.height,m=Math.min(W,H),n=Math.min(m,Math.round(m*.25)),X=W-n,Y=H-n;
+  const g=new Float32Array(n*n);
+  for(let f=0;f<6;f++){
+    await seekTo(v.duration*(f+.5)/6);x.drawImage(v,0,0,W,H);
+    const d=x.getImageData(X,Y,n,n).data;
+    for(let i=0;i<n*n;i++)g[i]+=(d[4*i]*.3+d[4*i+1]*.59+d[4*i+2]*.11)/6;
+  }
+  function template(r){
+    const t=[],h=Math.ceil(r*1.5),st=Math.max(1,Math.round(r/10));
+    for(let y=-h;y<=h;y+=st)for(let i=-h;i<=h;i+=st)
+      t.push([i,y,Math.cbrt((i/r)**2)+Math.cbrt((y/r)**2)<=1?1:0]);
+    const mean=t.reduce((a,p)=>a+p[2],0)/t.length;let ss=0;
+    for(const p of t){p[2]-=mean;ss+=p[2]*p[2];}
+    return {t,h,ss};
+  }
+  function score(T,cx,cy){
+    let a=0,b=0,q=0;
+    for(const [i,y,w] of T.t){const p=g[(cy+y)*n+cx+i];a+=p*w;b+=p;q+=p*p;}
+    const vr=q-b*b/T.t.length;
+    return vr>1?a/Math.sqrt(vr*T.ss):0;
+  }
+  let best={s:0};
+  const scan=(r,x0,x1,y0,y1,st)=>{
+    const T=template(r);
+    for(let cy=Math.max(T.h,y0);cy<=Math.min(n-1-T.h,y1);cy+=st)
+      for(let cx=Math.max(T.h,x0);cx<=Math.min(n-1-T.h,x1);cx+=st){
+        const sc=score(T,cx,cy);if(sc>best.s)best={s:sc,x:cx,y:cy,r};
+      }
+  };
+  const lo=Math.max(5,Math.round(m*.01)),hi=Math.round(m*.036);
+  for(let r=lo;r<=hi;r+=2){scan(r,0,n,0,n,2);await new Promise(ok=>setTimeout(ok));}
+  if(best.s){const b={...best};for(let r=b.r-1;r<=b.r+1;r++)scan(r,b.x-2,b.x+2,b.y-2,b.y+2,1);}
+  await seekTo(0);$('seek').value=0;
+  return best.s>.55?{x:X+best.x,y:Y+best.y,r:Math.round(best.r*1.4)}:null;
+}
+async function auto(){
+  if(busy||!file)return;
+  if(!star)mode(true);
+  busy=true;v.pause();ready();$('auto').disabled=$('change').disabled=$('play').disabled=true;
+  $('found').textContent='Dhoondh raha hoon...';
+  let hit=null;
+  try{hit=await detect();}catch(e){}
+  busy=false;$('auto').disabled=$('change').disabled=$('play').disabled=false;
+  if(hit){$('sx').value=hit.x;$('sy').value=hit.y;$('sr').value=hit.r;$('found').textContent='✅ Watermark mil gaya. Zoom mein check karo.';}
+  else $('found').textContent='Watermark nahi mila. Slider se manual lagao.';
+  place();
+}
 function setup(){
   const m=Math.min(c.width,c.height),set=(id,min,max,val)=>{const e=$(id);e.min=min;e.max=max;e.value=val;};
   set('sx',0,c.width,c.width-Math.round(m*.069));set('sy',0,c.height,c.height-Math.round(m*.069));
@@ -143,7 +194,7 @@ v.onloadeddata=()=>{
   c.width=v.videoWidth;c.height=v.videoHeight;
   $('seek').max=v.duration;$('seek').value=0;
   $('meta').textContent=file.name+' · '+clock(v.duration)+' · '+(file.size/1048576).toFixed(1)+' MB';
-  view('edit');setup();mode(true);
+  view('edit');setup();mode(true);$('found').textContent='';
 };
 v.onseeked=()=>{if(!busy)show();};
 v.onerror=()=>{if(file)$('msg').textContent='This video cannot be opened in this browser. Try MP4 (H.264).';};
@@ -155,6 +206,8 @@ $('own').onchange=ready;
 $('change').onclick=$('again').onclick=reset;
 $('reset').onclick=()=>{if(star){setup();place();}else{box=null;show();ready();}};
 $('sx').oninput=$('sy').oninput=$('sr').oninput=place;
+$('auto').onclick=auto;
+$('manual').onclick=()=>{mode(true);$('found').textContent='Slider se star ko mark par rakho.';$('sliders').scrollIntoView({block:'center'});};
 $('mode').onclick=()=>mode(!star);
 
 function pos(e){
