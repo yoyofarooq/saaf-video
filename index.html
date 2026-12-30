@@ -9,7 +9,7 @@
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 .w{max-width:920px;margin:auto;padding:0 16px}
-header{position:sticky;top:0;z-index:5;background:rgba(7,17,14,.92);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+header{background:rgba(7,17,14,.92);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 header .w{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;padding-block:10px}
 .logo{display:flex;gap:8px;align-items:center;font-weight:700}
 nav{display:flex;flex-wrap:wrap;gap:14px}nav a{color:var(--mu);text-decoration:none;font-size:14px;padding:6px 0}nav a:hover{color:var(--fg)}
@@ -37,6 +37,8 @@ progress{width:100%;height:10px;accent-color:var(--g)}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.cmp video{width:100%}
 label.chk{display:flex;gap:10px;align-items:center;margin-top:14px}
 label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
+.sl{display:grid;grid-template-columns:90px 1fr;gap:6px;align-items:center;margin-top:10px}.sl input{width:100%;height:36px;accent-color:var(--g)}
+#zoom{width:180px;height:180px;margin:10px auto 0;cursor:default;border:1px solid var(--g);touch-action:auto}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -58,11 +60,14 @@ label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
 </div>
 <div class="card" id="edit" hidden>
 <div class="row" style="margin:0 0 12px"><div class="grow" id="meta"></div><button class="ghost" id="change">Change video</button></div>
-<p>Drag a box around the area you want to remove. The bright area will be cleaned.</p>
+<p id="hint">Place the star on the mark using the sliders, or tap the video.</p>
 <canvas id="c"></canvas>
 <div class="row"><button class="ghost" id="play">▶ Play</button><input type="range" class="grow" id="seek" min="0" step="0.05" value="0" aria-label="Timeline"><span id="time"></span></div>
+<div class="row"><button class="ghost grow" id="mode">Switch to box</button></div>
+<div id="sliders"><label class="sl">Left / Right<input type="range" id="sx"></label><label class="sl">Up / Down<input type="range" id="sy"></label><label class="sl">Size<input type="range" id="sr"></label></div>
+<canvas id="zoom" width="180" height="180" aria-label="Zoomed view of the selection"></canvas>
 <label class="chk"><input type="checkbox" id="own">This video is mine, or I have permission to edit it</label>
-<div class="row"><button class="ghost" id="reset" disabled>Clear selection</button><button class="grow" id="go" disabled>✨ Apply cleaning</button></div>
+<div class="row"><button class="ghost" id="reset" disabled>Reset selection</button><button class="grow" id="go" disabled>✨ Apply cleaning</button></div>
 </div>
 <div class="card" id="work" hidden>
 <div id="pct">0%</div><progress id="bar" max="1" value="0"></progress>
@@ -75,7 +80,7 @@ label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
 <div class="row"><a class="btn grow" id="dl">⬇ Download Video</a><button class="ghost grow" id="again">Process Another Video</button></div>
 </div>
 <p id="msg" role="alert"></p>
-<section id="how"><h2>How It Works</h2><p>1. Choose a video. 2. Draw a box over the unwanted area. 3. Apply cleaning and download. The box is filled using the colours around it, so plain or blurred backgrounds give the best results.</p></section>
+<section id="how"><h2>How It Works</h2><p>1. Choose a video. 2. Place the star or draw a box over the unwanted area. 3. Apply cleaning and download. The box is filled using the colours around it, so plain or blurred backgrounds give the best results.</p></section>
 <section id="privacy"><h2>Privacy</h2><p>Processing happens inside your browser. Your video is never uploaded to a server.</p></section>
 <section id="about"><h2>About</h2><p>Saaf Video is a simple tool for cleaning your own videos. Please only edit videos you own or have permission to change.</p></section>
 </main>
@@ -84,7 +89,7 @@ const $=id=>document.getElementById(id);
 const c=$('c'),x=c.getContext('2d',{willReadFrequently:true});
 const v=document.createElement('video');
 v.playsInline=true;v.preload='auto';
-let box=null,start=null,busy=false,cancelled=false,audio=null,dest=null,monitor=null,url=null,src=null,file=null,rec=null;
+let star=true,box=null,start=null,busy=false,cancelled=false,audio=null,dest=null,monitor=null,url=null,src=null,file=null,rec=null;
 
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function view(id){for(const k of ['up','edit','work','done'])$(k).hidden=k!==id;}
@@ -92,11 +97,30 @@ function ready(){$('go').disabled=busy||!box||!$('own').checked;$('reset').disab
 function show(){
   x.drawImage(v,0,0,c.width,c.height);
   $('time').textContent=clock(v.currentTime)+' / '+clock(v.duration||0);
+  const z=$('zoom').getContext('2d');z.clearRect(0,0,180,180);
   if(!box)return;
-  const {x:a,y:b,w,h}=box;
-  x.fillStyle='rgba(0,0,0,.55)';
-  x.fillRect(0,0,c.width,b);x.fillRect(0,b+h,c.width,c.height-b-h);x.fillRect(0,b,a,h);x.fillRect(a+w,b,c.width-a-w,h);
-  x.strokeStyle='#16A36A';x.lineWidth=Math.max(2,c.width/250);x.strokeRect(a,b,w,h);
+  const {x:a,y:b,w,h}=box,cx=a+w/2,cy=b+h/2,side=Math.max(w,h)*3;
+  x.strokeStyle='#2bff9d';x.lineWidth=Math.max(2,c.width/500);
+  if(star){
+    const r=w/2,k=r*.2;x.beginPath();x.moveTo(cx,cy-r);
+    x.quadraticCurveTo(cx+k,cy-k,cx+r,cy);x.quadraticCurveTo(cx+k,cy+k,cx,cy+r);
+    x.quadraticCurveTo(cx-k,cy+k,cx-r,cy);x.quadraticCurveTo(cx-k,cy-k,cx,cy-r);x.stroke();
+  }else x.strokeRect(a,b,w,h);
+  z.drawImage(c,cx-side/2,cy-side/2,side,side,0,0,180,180);
+}
+function place(){
+  const r=+$('sr').value;box={x:+$('sx').value-r,y:+$('sy').value-r,w:2*r,h:2*r};show();ready();
+}
+function setup(){
+  const m=Math.min(c.width,c.height),set=(id,min,max,val)=>{const e=$(id);e.min=min;e.max=max;e.value=val;};
+  set('sx',0,c.width,c.width-Math.round(m*.069));set('sy',0,c.height,c.height-Math.round(m*.069));
+  set('sr',6,Math.round(m*.12),Math.round(m*.02));
+}
+function mode(on){
+  star=on;box=null;$('sliders').hidden=!on;c.style.touchAction=on?'pan-y':'none';
+  $('mode').textContent=on?'Switch to box':'Switch to star';
+  $('hint').textContent=on?'Place the star on the mark using the sliders, or tap the video.':'Drag a box around the area you want to remove.';
+  if(on)place();else{show();ready();}
 }
 function load(f){
   if(!f||busy)return;
@@ -119,7 +143,7 @@ v.onloadeddata=()=>{
   c.width=v.videoWidth;c.height=v.videoHeight;
   $('seek').max=v.duration;$('seek').value=0;
   $('meta').textContent=file.name+' · '+clock(v.duration)+' · '+(file.size/1048576).toFixed(1)+' MB';
-  view('edit');show();
+  view('edit');setup();mode(true);
 };
 v.onseeked=()=>{if(!busy)show();};
 v.onerror=()=>{if(file)$('msg').textContent='This video cannot be opened in this browser. Try MP4 (H.264).';};
@@ -129,18 +153,21 @@ $('play').onclick=()=>v.paused?v.play():v.pause();
 $('seek').oninput=e=>{v.currentTime=+e.target.value;};
 $('own').onchange=ready;
 $('change').onclick=$('again').onclick=reset;
-$('reset').onclick=()=>{box=null;show();ready();};
+$('reset').onclick=()=>{if(star){setup();place();}else{box=null;show();ready();}};
+$('sx').oninput=$('sy').oninput=$('sr').oninput=place;
+$('mode').onclick=()=>mode(!star);
 
 function pos(e){
   const r=c.getBoundingClientRect(),cl=(n,m)=>Math.round(Math.max(0,Math.min(m,n)));
   return [cl((e.clientX-r.left)*c.width/r.width,c.width),cl((e.clientY-r.top)*c.height/r.height,c.height)];
 }
-c.onpointerdown=e=>{start=pos(e);c.setPointerCapture(e.pointerId);};
+c.onpointerdown=e=>{if(busy||star)return;start=pos(e);c.setPointerCapture(e.pointerId);};
 c.onpointermove=e=>{
   if(!start)return;const [a,b]=pos(e);
   box={x:Math.min(a,start[0]),y:Math.min(b,start[1]),w:Math.abs(a-start[0]),h:Math.abs(b-start[1])};show();
 };
-c.onpointerup=c.onpointercancel=()=>{start=null;if(box&&(box.w<4||box.h<4))box=null;show();ready();};
+c.onclick=e=>{if(busy||!star)return;const [a,b]=pos(e);$('sx').value=a;$('sy').value=b;place();};
+c.onpointerup=c.onpointercancel=()=>{if(star)return;start=null;if(box&&(box.w<4||box.h<4))box=null;show();ready();};
 
 // Box ko uske charon kinaaron ke rang se bharta hai
 function clean(){
@@ -148,6 +175,7 @@ function clean(){
   const W=Math.min(c.width,box.x+box.w+1)-X,H=Math.min(c.height,box.y+box.h+1)-Y;
   const img=x.getImageData(X,Y,W,H),d=img.data,s=d.slice();
   for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){
+    if(star){const r=box.w/2,dx=Math.abs(X+i-box.x-r),dy=Math.abs(Y+j-box.y-r);if(dx>r+1||dy>r+1||dx+dy>(r+1)*1.35)continue;}
     const wl=1/(i*i),wr=1/((W-1-i)**2),wt=1/(j*j),wb=1/((H-1-j)**2),sum=wl+wr+wt+wb;
     const p=(j*W+i)*4,l=j*W*4,r=(j*W+W-1)*4,t=i*4,b=((H-1)*W+i)*4;
     for(let k=0;k<3;k++)d[p+k]=(s[l+k]*wl+s[r+k]*wr+s[t+k]*wt+s[b+k]*wb)/sum;
