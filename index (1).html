@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saaf Video</title>
+<style>
+:root{color-scheme:dark;--bg:#07110E;--card:#101E18;--g:#16A36A;--g2:#0D704B;--fg:#F5F7F5;--mu:#A1ADA6;--line:rgba(255,255,255,.08)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.w{max-width:920px;margin:auto;padding:0 16px}
+header{background:rgba(7,17,14,.92);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+header .w{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;padding-block:10px}
+.logo{display:flex;gap:8px;align-items:center;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:14px}nav a{color:var(--mu);text-decoration:none;font-size:14px;padding:6px 0}nav a:hover{color:var(--fg)}
+.hero{text-align:center;padding:48px 16px 28px;background:radial-gradient(60% 70% at 50% 0,rgba(22,163,106,.28),transparent)}
+h1{font-size:clamp(2rem,7vw,3.4rem);line-height:1.1;letter-spacing:-.02em;margin:14px 0}
+.badge{display:inline-block;border:1px solid var(--g2);border-radius:99px;padding:4px 14px;font-size:14px}
+p{color:var(--mu)}
+.card,section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;scroll-margin-top:90px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+h2{margin:0 0 8px;font-size:1.25rem}
+#drop{display:block;text-align:center;border:2px dashed var(--g);border-radius:14px;padding:36px 16px;cursor:pointer;transition:background .2s}
+#drop:hover,#drop.over{background:rgba(22,163,106,.12)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+#file:focus-visible+#drop{outline:3px solid var(--g)}
+button,.btn{display:inline-block;min-height:48px;padding:11px 20px;border:1px solid transparent;border-radius:12px;background:linear-gradient(135deg,#0f8256,var(--g2));color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer;text-decoration:none;text-align:center;transition:transform .15s,filter .15s}
+button:hover:enabled,.btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+button:disabled{opacity:.4;cursor:default}
+.ghost{background:none;border-color:var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.row>.grow{flex:1;min-width:140px}
+canvas,#out,#orig{display:block;max-width:100%;max-height:65vh;margin:auto;border-radius:12px}
+canvas{touch-action:none;cursor:crosshair}
+#seek{accent-color:var(--g)}
+#meta{overflow-wrap:anywhere;font-size:14px}
+progress{width:100%;height:10px;accent-color:var(--g)}
+#pct{font-size:2.6rem;font-weight:700;text-align:center}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.cmp video{width:100%}
+label.chk{display:flex;gap:10px;align-items:center;margin-top:14px}
+label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
+.sl{display:grid;grid-template-columns:90px 1fr;gap:6px;align-items:center;margin-top:10px}.sl input{width:100%;height:36px;accent-color:var(--g)}
+#zoom{width:180px;height:180px;margin:10px auto 0;cursor:default;border:1px solid var(--g);touch-action:auto}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="w">
+<div class="logo"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#16A36A"/><path d="M9 7l8 5-8 5z" fill="#fff"/></svg>Saaf Video</div>
+<nav><a href="#home">Home</a><a href="#how">How It Works</a><a href="#privacy">Privacy</a><a href="#about">About</a></nav>
+</div></header>
+<div class="hero" id="home"><span class="badge">🔒 100% Private Processing</span>
+<h1>Make Your Videos Clean &amp; Perfect</h1>
+<p>Remove unwanted logos, date stamps, watermarks and text from your videos. Your video stays on your device.</p></div>
+<main class="w">
+<div class="card" id="up">
+<input type="file" id="file" accept="video/*">
+<label for="file" id="drop"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#16A36A" stroke-width="2" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+<h2>Drop your video here</h2><span class="btn">Or browse files</span>
+<p>MP4, WebM or MOV (depends on your browser). Short clips work best.</p></label>
+</div>
+<div class="card" id="edit" hidden>
+<div class="row" style="margin:0 0 12px"><div class="grow" id="meta"></div><button class="ghost" id="change">Change video</button></div>
+<p id="hint">Place the star on the mark using the sliders, or tap the video.</p>
+<canvas id="c"></canvas>
+<div class="row"><button class="ghost" id="play">▶ Play</button><input type="range" class="grow" id="seek" min="0" step="0.05" value="0" aria-label="Timeline"><span id="time"></span></div>
+<div class="row"><button class="ghost grow" id="mode">Switch to box</button></div>
+<div id="sliders"><label class="sl">Left / Right<input type="range" id="sx"></label><label class="sl">Up / Down<input type="range" id="sy"></label><label class="sl">Size<input type="range" id="sr"></label></div>
+<canvas id="zoom" width="180" height="180" aria-label="Zoomed view of the selection"></canvas>
+<label class="chk"><input type="checkbox" id="own">This video is mine, or I have permission to edit it</label>
+<div class="row"><button class="ghost" id="reset" disabled>Reset selection</button><button class="grow" id="go" disabled>✨ Apply cleaning</button></div>
+</div>
+<div class="card" id="work" hidden>
+<div id="pct">0%</div><progress id="bar" max="1" value="0"></progress>
+<p id="status" role="status"></p><div id="live"></div>
+<div class="row"><button class="ghost grow" id="cancel">Cancel</button></div>
+</div>
+<div class="card" id="done" hidden>
+<h2>✅ Your video is ready</h2>
+<div class="cmp"><div><p>Original</p><video id="orig" controls playsinline></video></div><div><p>Cleaned</p><video id="out" controls playsinline></video></div></div>
+<div class="row"><a class="btn grow" id="dl">⬇ Download Video</a><button class="ghost grow" id="again">Process Another Video</button></div>
+</div>
+<p id="msg" role="alert"></p>
+<section id="how"><h2>How It Works</h2><p>1. Choose a video. 2. Place the star or draw a box over the unwanted area. 3. Apply cleaning and download. The box is filled using the colours around it, so plain or blurred backgrounds give the best results.</p></section>
+<section id="privacy"><h2>Privacy</h2><p>Processing happens inside your browser. Your video is never uploaded to a server.</p></section>
+<section id="about"><h2>About</h2><p>Saaf Video is a simple tool for cleaning your own videos. Please only edit videos you own or have permission to change.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const c=$('c'),x=c.getContext('2d',{willReadFrequently:true});
+const v=document.createElement('video');
+v.playsInline=true;v.preload='auto';
+let star=true,box=null,start=null,busy=false,cancelled=false,audio=null,dest=null,monitor=null,url=null,src=null,file=null,rec=null;
+
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function view(id){for(const k of ['up','edit','work','done'])$(k).hidden=k!==id;}
+function ready(){$('go').disabled=busy||!box||!$('own').checked;$('reset').disabled=!box;}
+function show(){
+  x.drawImage(v,0,0,c.width,c.height);
+  $('time').textContent=clock(v.currentTime)+' / '+clock(v.duration||0);
+  const z=$('zoom').getContext('2d');z.clearRect(0,0,180,180);
+  if(!box)return;
+  const {x:a,y:b,w,h}=box,cx=a+w/2,cy=b+h/2,side=Math.max(w,h)*3;
+  x.strokeStyle='#2bff9d';x.lineWidth=Math.max(2,c.width/500);
+  if(star){
+    const r=w/2,k=r*.2;x.beginPath();x.moveTo(cx,cy-r);
+    x.quadraticCurveTo(cx+k,cy-k,cx+r,cy);x.quadraticCurveTo(cx+k,cy+k,cx,cy+r);
+    x.quadraticCurveTo(cx-k,cy+k,cx-r,cy);x.quadraticCurveTo(cx-k,cy-k,cx,cy-r);x.stroke();
+  }else x.strokeRect(a,b,w,h);
+  z.drawImage(c,cx-side/2,cy-side/2,side,side,0,0,180,180);
+}
+function place(){
+  const r=+$('sr').value;box={x:+$('sx').value-r,y:+$('sy').value-r,w:2*r,h:2*r};show();ready();
+}
+function setup(){
+  const m=Math.min(c.width,c.height),set=(id,min,max,val)=>{const e=$(id);e.min=min;e.max=max;e.value=val;};
+  set('sx',0,c.width,c.width-Math.round(m*.069));set('sy',0,c.height,c.height-Math.round(m*.069));
+  set('sr',6,Math.round(m*.12),Math.round(m*.02));
+}
+function mode(on){
+  star=on;box=null;$('sliders').hidden=!on;c.style.touchAction=on?'pan-y':'none';
+  $('mode').textContent=on?'Switch to box':'Switch to star';
+  $('hint').textContent=on?'Place the star on the mark using the sliders, or tap the video.':'Drag a box around the area you want to remove.';
+  if(on)place();else{show();ready();}
+}
+function load(f){
+  if(!f||busy)return;
+  if(!f.type.startsWith('video/')){$('msg').textContent='Please choose a video file.';return;}
+  v.pause();if(src)URL.revokeObjectURL(src);
+  file=f;box=null;$('own').checked=false;$('msg').textContent='';ready();
+  src=URL.createObjectURL(f);v.src=src;v.load();
+}
+function reset(){
+  v.pause();v.removeAttribute('src');v.load();box=null;file=null;$('file').value='';
+  $('out').removeAttribute('src');$('orig').removeAttribute('src');$('msg').textContent='';view('up');
+}
+$('file').onchange=e=>load(e.target.files[0]);
+const drop=$('drop');
+for(const n of ['dragenter','dragover','dragleave','drop'])addEventListener(n,e=>{
+  e.preventDefault();drop.classList.toggle('over',n==='dragenter'||n==='dragover');
+  if(n==='drop'&&!$('up').hidden)load(e.dataTransfer.files[0]);
+});
+v.onloadeddata=()=>{
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  $('seek').max=v.duration;$('seek').value=0;
+  $('meta').textContent=file.name+' · '+clock(v.duration)+' · '+(file.size/1048576).toFixed(1)+' MB';
+  view('edit');setup();mode(true);
+};
+v.onseeked=()=>{if(!busy)show();};
+v.onerror=()=>{if(file)$('msg').textContent='This video cannot be opened in this browser. Try MP4 (H.264).';};
+v.onplay=()=>{if(busy)return;$('play').textContent='❚❚ Pause';const f=()=>{if(busy||v.paused)return;show();$('seek').value=v.currentTime;requestAnimationFrame(f);};f();};
+v.onpause=()=>$('play').textContent='▶ Play';
+$('play').onclick=()=>v.paused?v.play():v.pause();
+$('seek').oninput=e=>{v.currentTime=+e.target.value;};
+$('own').onchange=ready;
+$('change').onclick=$('again').onclick=reset;
+$('reset').onclick=()=>{if(star){setup();place();}else{box=null;show();ready();}};
+$('sx').oninput=$('sy').oninput=$('sr').oninput=place;
+$('mode').onclick=()=>mode(!star);
+
+function pos(e){
+  const r=c.getBoundingClientRect(),cl=(n,m)=>Math.round(Math.max(0,Math.min(m,n)));
+  return [cl((e.clientX-r.left)*c.width/r.width,c.width),cl((e.clientY-r.top)*c.height/r.height,c.height)];
+}
+c.onpointerdown=e=>{if(busy||star)return;start=pos(e);c.setPointerCapture(e.pointerId);};
+c.onpointermove=e=>{
+  if(!start)return;const [a,b]=pos(e);
+  box={x:Math.min(a,start[0]),y:Math.min(b,start[1]),w:Math.abs(a-start[0]),h:Math.abs(b-start[1])};show();
+};
+c.onclick=e=>{if(busy||!star)return;const [a,b]=pos(e);$('sx').value=a;$('sy').value=b;place();};
+c.onpointerup=c.onpointercancel=()=>{if(star)return;start=null;if(box&&(box.w<4||box.h<4))box=null;show();ready();};
+
+// Box ko uske charon kinaaron ke rang se bharta hai
+function clean(){
+  const X=Math.max(0,box.x-1),Y=Math.max(0,box.y-1);
+  const W=Math.min(c.width,box.x+box.w+1)-X,H=Math.min(c.height,box.y+box.h+1)-Y;
+  const img=x.getImageData(X,Y,W,H),d=img.data,s=d.slice();
+  for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){
+    if(star){const r=box.w/2,dx=Math.abs(X+i-box.x-r),dy=Math.abs(Y+j-box.y-r);if(dx>r+1||dy>r+1||dx+dy>(r+1)*1.35)continue;}
+    const wl=1/(i*i),wr=1/((W-1-i)**2),wt=1/(j*j),wb=1/((H-1-j)**2),sum=wl+wr+wt+wb;
+    const p=(j*W+i)*4,l=j*W*4,r=(j*W+W-1)*4,t=i*4,b=((H-1)*W+i)*4;
+    for(let k=0;k<3;k++)d[p+k]=(s[l+k]*wl+s[r+k]*wr+s[t+k]*wt+s[b+k]*wb)/sum;
+  }
+  x.putImageData(img,X,Y);
+}
+
+function seekTo(t){return new Promise(ok=>{if(Math.abs(v.currentTime-t)<0.001)return ok();v.addEventListener('seeked',ok,{once:true});v.currentTime=t;});}
+
+$('cancel').onclick=()=>{cancelled=true;};
+document.addEventListener('visibilitychange',()=>{
+  if(!busy||!rec||rec.state==='inactive')return;
+  if(document.hidden){v.pause();rec.pause();}else{rec.resume();v.play();}
+});
+
+$('go').onclick=async()=>{
+  if(!window.MediaRecorder||!c.captureStream){$('msg').textContent='This browser is not supported. Try Chrome.';return;}
+  busy=true;cancelled=false;v.pause();ready();
+  view('work');$('live').append(c);c.style.pointerEvents='none';
+  $('bar').value=0;$('pct').textContent='0%';$('msg').textContent='';
+  $('status').textContent='Cleaning your video. Keep this screen open.';
+  let stream=null;
+  try{
+    if(!audio){
+      audio=new AudioContext();dest=audio.createMediaStreamDestination();monitor=audio.createGain();
+      const s=audio.createMediaElementSource(v);s.connect(dest);s.connect(monitor);monitor.connect(audio.destination);
+    }
+    monitor.gain.value=0;await audio.resume();
+    await seekTo(0);
+    x.drawImage(v,0,0);clean();
+    stream=new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const type=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8000000});const parts=[];
+    rec.ondataavailable=e=>parts.push(e.data);
+    const stopped=new Promise(ok=>rec.onstop=ok);
+    rec.start();await v.play();
+    await new Promise(ok=>{
+      const tick=()=>{
+        if(cancelled)return ok();
+        x.drawImage(v,0,0);clean();
+        const p=Math.min(1,v.currentTime/v.duration)||0;$('bar').value=p;$('pct').textContent=Math.round(p*100)+'%';
+        if(v.ended)ok();else requestAnimationFrame(tick);
+      };tick();
+    });
+    v.pause();rec.stop();await stopped;
+    if(cancelled)view('edit');
+    else{
+      if(url)URL.revokeObjectURL(url);
+      url=URL.createObjectURL(new Blob(parts,{type}));
+      $('out').src=url;$('orig').src=src;
+      $('dl').href=url;$('dl').download='saaf-video.'+(type.includes('mp4')?'mp4':'webm');
+      view('done');
+    }
+  }catch(err){v.pause();if(rec&&rec.state!=='inactive')rec.stop();view('edit');$('msg').textContent='Something went wrong: '+err.message;}
+  stream&&stream.getVideoTracks().forEach(t=>t.stop());
+  if(monitor)monitor.gain.value=1;
+  busy=false;c.style.pointerEvents='';document.querySelector('#edit .row+p').after(c);
+  await seekTo(0);$('seek').value=0;show();ready();
+};
+</script>
+</body>
+</html>
