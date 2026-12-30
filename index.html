@@ -88,7 +88,8 @@ label.chk input{width:22px;height:22px;accent-color:var(--g);flex:none}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const c=$('c'),x=c.getContext('2d',{willReadFrequently:true});
+const c=$('c'),x=c.getContext('2d');
+const t=document.createElement('canvas'),tx=t.getContext('2d',{willReadFrequently:true});
 const v=document.createElement('video');
 v.playsInline=true;v.preload='auto';
 let star=true,box=null,start=null,busy=false,cancelled=false,audio=null,dest=null,monitor=null,url=null,src=null,file=null,rec=null;
@@ -226,14 +227,16 @@ c.onpointerup=c.onpointercancel=()=>{if(star)return;start=null;if(box&&(box.w<4|
 function clean(){
   const X=Math.max(0,box.x-1),Y=Math.max(0,box.y-1);
   const W=Math.min(c.width,box.x+box.w+1)-X,H=Math.min(c.height,box.y+box.h+1)-Y;
-  const img=x.getImageData(X,Y,W,H),d=img.data,s=d.slice();
+  if(t.width!==W||t.height!==H){t.width=W;t.height=H;}
+  tx.drawImage(c,X,Y,W,H,0,0,W,H);
+  const img=tx.getImageData(0,0,W,H),d=img.data,s=d.slice();
   for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){
     if(star){const r=box.w/2,dx=Math.abs(X+i-box.x-r),dy=Math.abs(Y+j-box.y-r);if(dx>r+1||dy>r+1||dx+dy>(r+1)*1.35)continue;}
     const wl=1/(i*i),wr=1/((W-1-i)**2),wt=1/(j*j),wb=1/((H-1-j)**2),sum=wl+wr+wt+wb;
     const p=(j*W+i)*4,l=j*W*4,r=(j*W+W-1)*4,t=i*4,b=((H-1)*W+i)*4;
     for(let k=0;k<3;k++)d[p+k]=(s[l+k]*wl+s[r+k]*wr+s[t+k]*wt+s[b+k]*wb)/sum;
   }
-  x.putImageData(img,X,Y);
+  tx.putImageData(img,0,0);x.drawImage(t,X,Y);
 }
 
 function seekTo(t){return new Promise(ok=>{if(Math.abs(v.currentTime-t)<0.001)return ok();v.addEventListener('seeked',ok,{once:true});v.currentTime=t;});}
@@ -266,9 +269,10 @@ $('go').onclick=async()=>{
     const stopped=new Promise(ok=>rec.onstop=ok);
     rec.start();await v.play();
     await new Promise(ok=>{
+      let last=-1;
       const tick=()=>{
         if(cancelled)return ok();
-        x.drawImage(v,0,0);clean();
+        if(v.currentTime!==last){last=v.currentTime;x.drawImage(v,0,0);clean();}
         const p=Math.min(1,v.currentTime/v.duration)||0;$('bar').value=p;$('pct').textContent=Math.round(p*100)+'%';
         if(v.ended)ok();else requestAnimationFrame(tick);
       };tick();
